@@ -1,32 +1,34 @@
 # RAM & VRAM layout
 
-The TIC-80 has 96kb of addressable "hardware" memory.
+The BLOB-87 has 1408kb of addressable "hardware" memory.
+This design should let you write the full stuffed cart to the floppy disk or a tiny flash drive.
 
 ```
-.-----------------------------------.
-|           96KB RAM LAYOUT         |
-|-----------------------------------|
-| ADDR  | INFO              | BYTES |
-|-------+-------------------+-------|
-| 00000 | <VRAM>            | 16384 | Video RAM (see table below)
-| 04000 | TILES             | 8192  | 256 8x8 4bit bg sprites (tiles) - #0 to #255
-| 06000 | SPRITES           | 8192  | 256 8x8 4bit fg sprites - #256 to #511
-| 08000 | MAP               | 32640 | 240x136 map cells - holds index of tile/sprite
-| 0FF80 | GAMEPADS          | 4     | state for 4 gamepads
-| 0FF84 | MOUSE             | 4     | mouse state X / Y / buttons / scroll
-| 0FF88 | KEYBOARD          | 4     | keyboard state, codes for 4 pressed buttons
-| 0FF8C | SFX STATE         | 16    |
-| 0FF9C | SOUND REGISTERS   | 72    | ...
-| 0FFE4 | WAVEFORMS         | 256   | 16 waveforms, each 32 x 4bit values
-| 100E4 | SFX               | 4224  | ...
-| 11164 | MUSIC PATTERNS    | 11520 | ...
-| 13E64 | MUSIC TRACKS      | 408   | ...
-| 13FFC | SOUND STATE       | 4     | ...
-| 14000 | STEREO VOLUME     | 4     |
-| 14004 | PERSISTENT MEMORY | 1024  | 256 32-bit values, unique per cartridge
-| 14404 | SPRITE FLAGS      | 512   |
-| 14604 | SYSTEM FONT       | 2048  | 256 8x8 1bit font (used by print)
-| 14E04 | ... (free)        | 12796 |
+.------------------------------------.
+|          1408K RAM LAYOUT          |
+|------------------------------------|
+| ADDR  | INFO              | BYTES  |
+|-------+-------------------+--------|
+| 00000 | <VRAM>            | 65536  | Video RAM (see table below)
+| 10000 | TILES             | 65536  | 2024 8x8 8bit sprites (tiles) - #0 to #2047
+| 20000 | SPRITES           | 65536  | legacy partitioning, will be well organised
+| 30000 | MAP               | 458752 | 512x448 map cells - holds index of sprite
+| A0000 | MAP FLAGS         | 229376 | 512x448 map flags, 8bit number
+| D8000 | GAMEPADS          | 4      | state for 4 gamepads
+| D8004 | MOUSE             | 4      | mouse state X / Y / buttons / scroll
+| D8008 | KEYBOARD          | 4      | keyboard state, codes for 4 pressed buttons
+| D800C | SFX STATE         | 16     |
+| D801C | SOUND REGISTERS   | 72     | ...
+| D8064 | WAVEFORMS         | 256    | 16 waveforms, each 32 x 4bit values
+| D8164 | SFX               | 4224   | Sound instruments
+| D91E4 | MUSIC PATTERNS    | 11520  | ...
+| DBEE4 | MUSIC TRACKS      | 408    | Songs/music traks
+| DC07C | SOUND STATE       | 4      | ...
+| DC080 | STEREO VOLUME     | 4      |
+| DC084 | PERSISTENT MEMORY | 1024   | 256 32-bit values, energy independent cart memory
+| DC484 | SPRITE FLAGS      | 2048   | 8bit number, each sprite's unique flag
+| DCC84 | SYSTEM FONT       | 2048   | 256 8x8 1bit font (used by print)
+| DD484 | ... CODE ...      | 600956 |
 '-----------------------------------'
 ```
 
@@ -34,18 +36,17 @@ The TIC-80 has 96kb of addressable "hardware" memory.
 
 ```
 .-----------------------------------.
-|           16KB VRAM LAYOUT        |
+|           64K VRAM LAYOUT         |
 |-----------------------------------|
 | ADDR  | INFO              | BYTES |
 |-------+-------------------+-------|
-| 00000 | SCREEN            | 16320 | 240x136 = 32640 4bit pixels
-| 03FC0 | PALETTE           | 48    | 16 x 24bit RGB color values
-V 03FF0 | PALETTE MAP       | 8     | 16 x 4bit color indexes (for palette swapping of individual sprites)
-R 03FF8 | BORDER COLOR      | 1     | 4bit color value
-A 03FF9 | SCREEN OFFSET     | 2     | horz/vert screen offset [-128...+127]
-M 03FFB | MOUSE CURSOR      | 1     | sprite to use for mouse pointer
-| 03FFC | BLIT SEGMENT      | 1     | ...
-| 03FFD | ... (reserved)    | 3     |
+| 00000 | SCREEN            | 57344 | 256x224 = 57344 8bit pixels
+| 0E000 | PALETTE           | 192   | 64 x 24bit RGB color values
+| 0E0C0 | PALETTE MAP       | 64    | 16 x 8bit color indexes (for palette swapping of individual sprites)
+| 0E100 | BORDER COLOR      | 2(?)  | 8bit color value
+| 0E102 | SCREEN OFFSET     | 2     | horz/vert screen offset [-128...+127]
+| 0E104 | MOUSE CURSOR      | 1     | sprite to use for mouse pointer
+| 0E105 | ... (reserved)    | 7931  | Reserved for future usage or will be depricated
 '-----------------------------------'
 ```
 
@@ -59,7 +60,7 @@ M 03FFB | MOUSE CURSOR      | 1     | sprite to use for mouse pointer
 |----------------------------------|
 | .-------------------------.      |
 | | red component    | 8bit |      |
-| | green component  | 8bit | x 16 | = 48 bytes
+| | green component  | 8bit | x 64 | = 192 bytes
 | | blue component   | 8bit |      |
 | '-------------------------'      |
 '----------------------------------'
@@ -67,19 +68,12 @@ M 03FFB | MOUSE CURSOR      | 1     | sprite to use for mouse pointer
 
 ## Palette Map
 
-`PALETTE MAP` controls how [palette](palette) indexes are applied when writing to VRAM.  This can be used to easily swap palette colors.  The mapped color index (not the original) is written to the `SCREEN`.  With sprite-drawing functions (`spr`, `map`, `textri`), this color swap is done when reading the color from sprite memory.
+`PALETTE MAP` controls how [palette](palette) indexes are applied when writing to VRAM.  This can be used to easily swap palette colours.  The mapped colour index (not the original) is written to the `SCREEN`.  With sprite-drawing functions (`spr`, `map`, `textri`), this color swap is done when reading the color from sprite memory.
 
-`transparent` index parameters are applied on source colors, swapping out color indices before remapping. (?)
+`transparent` index parameters are applied on source colours, swapping out colour indices before remapping. (?)
+The colour index of 255 is always transparent and used in both Sprite and Map editors.
 
 For an example see [Swapping Palette Colors](Palette#swapping-palette-colors).
-
-
-## Blit Segment
-
-`BLIT SEGMENT` controls how sprite drawing functions will read sprites in memory. It specifies the amount of [bits per pixel](bpp) and the position of the spritesheet.
-
-See [Blit Segment](blit-segment) and [BPP](BPP#address-list) for more information.
-
 
 ## Mouse Cursor
 `MOUSE CURSOR` specifies which cursor to use:
@@ -92,27 +86,26 @@ See [Blit Segment](blit-segment) and [BPP](BPP#address-list) for more informatio
 131...255 = Reserved
 ```
 
-## Tiles/Sprites
-SPRITES: Each sprite/tile is laid out sequentially in memory. Each sprite/tile is 32 bytes long, so sprite #i starts at `0x4000+(32*i)`. Each byte in the sprite represents a pair of pixels (since each pixel is 4 bits). The low 4 bits are the _left_ pixel, and the high 4 bits are the _right_ pixel. Pixels are laid out from left to right, top to bottom row.
+## Sprites
+SPRITES: Each sprite is laid out sequentially in memory. Each sprite is 64 bytes long, so sprite #i starts at `0x4000+(64*i)`. Each byte in the sprite represents a pixel. BLOB-87 uses a 6bit colour palette, but each pixel is 8 bit in memory. The full 8bit with the palette of 256 colours will be supported in BLOB-89.
 ```
-Example sprite          Representation
-(each hex digit
-represents a pixel)
-   01234567             0x10 0x32 0x54 0x76
-   89abcdef             0x98 0xba 0xdc 0xfe
-   01234567             0x10 0x32 0x54 0x76
-   89abcdef             0x98 0xba 0xdc 0xfe
-   01234567             0x10 0x32 0x54 0x76
-   89abcdef             0x98 0xba 0xdc 0xfe
-   01234567             0x10 0x32 0x54 0x76
-   89abcdef             0x98 0xba 0xdc 0xfe
+This block was removed
 ```
 
-Sprites 0 to 255 are "background sprites" that can be part of a map; 256 to 511 are "foreground sprites" that cannot be on the map (but can still be drawn by `spr` and other means.) Background sprites are also called "tiles".
+Each sprite could be accessed by index #0 to #2047 via `spr` function in code and also used in Map Editor.
 
 ## Map
 
-The `MAP` is a grid of 240x136 tiles. Each byte represents a single tile of the map. Like the sprites, the map's tiles are laid out from left to right, top to bottom row. Convenience functions [mset](mset) and [mget](mget) are provided for working with map data.
+The `MAP` is a grid of 256x224 tiles. Each word (16bit) represents a single tile of the map(0-2047). Like the sprites, the map's tiles are laid out from left to right, top to bottom row. Convenience functions [mset](mset) and [mget](mget) are provided for working with map data.
+
+## Map Flags
+
+The map flags are basically the extension of the sprite flags concept. Sprite flags are bind to the sprite itself, Map flags are bind to the map tiles. For example, if you have the wall on the map, you could give it a flag and it always stays on the wall whatever the sprite you use in that particular position.
+
+Unlike the sprite flags, Map flags are accessed by an index 0-127 in the code and are drawn in the Map editor only as pre-designed icons.
+![Map flags img 01](https://raw.githubusercontent.com/wiki/winnichenko/BLOB-87/images/Flags_02.png)
+![Map flags img 02](https://raw.githubusercontent.com/wiki/winnichenko/BLOB-87/images/Flags_03.png)
+![Map flags img 03](https://raw.githubusercontent.com/wiki/winnichenko/BLOB-87/images/Flags_04.png)
 
 ## Mouse
 ```
